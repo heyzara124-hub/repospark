@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { Sparkles } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { cn } from "@/lib/utils"
 
 // Shared top bar. Dashboard is linked now; its page comes in a later step.
@@ -27,6 +28,7 @@ export function SiteHeader() {
         </Link>
 
         <nav className="flex items-center gap-1">
+          <ThemeToggle />
           <Button
             asChild
             variant="ghost"

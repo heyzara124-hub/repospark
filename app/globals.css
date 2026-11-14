@@ -2,7 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Map shadcn color tokens onto Tailwind utilities (bg-primary, text-muted-foreground, …). */
+/* Lets Tailwind's dark: classes follow the .dark class that next-themes sets on <html>. */
+@custom-variant dark (&:is(.dark *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -33,50 +35,49 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* Warm paper + copper. The accent is the "spark"; the rest stays quiet. */
+/* Light theme: clean white with an indigo accent. */
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.985 0.006 85);
-  --foreground: oklch(0.22 0.02 50);
+  --background: oklch(0.99 0.002 270);
+  --foreground: oklch(0.2 0.02 275);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.02 50);
+  --card-foreground: oklch(0.2 0.02 275);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.02 50);
-  --primary: oklch(0.58 0.16 48);
-  --primary-foreground: oklch(0.99 0.01 90);
-  --secondary: oklch(0.96 0.01 85);
-  --secondary-foreground: oklch(0.28 0.02 50);
-  --muted: oklch(0.96 0.008 85);
-  --muted-foreground: oklch(0.48 0.02 55);
-  --accent: oklch(0.95 0.03 75);
-  --accent-foreground: oklch(0.32 0.06 48);
+  --popover-foreground: oklch(0.2 0.02 275);
+  --primary: oklch(0.51 0.23 277);
+  --primary-foreground: oklch(0.98 0.01 270);
+  --secondary: oklch(0.96 0.01 275);
+  --secondary-foreground: oklch(0.28 0.03 275);
+  --muted: oklch(0.96 0.008 275);
+  --muted-foreground: oklch(0.5 0.02 275);
+  --accent: oklch(0.95 0.03 277);
+  --accent-foreground: oklch(0.36 0.15 277);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.9 0.012 80);
-  --input: oklch(0.9 0.012 80);
-  --ring: oklch(0.58 0.16 48);
+  --border: oklch(0.92 0.01 275);
+  --input: oklch(0.92 0.01 275);
+  --ring: oklch(0.51 0.23 277);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.17 0.012 50);
-    --foreground: oklch(0.96 0.01 85);
-    --card: oklch(0.22 0.014 50);
-    --card-foreground: oklch(0.96 0.01 85);
-    --popover: oklch(0.22 0.014 50);
-    --popover-foreground: oklch(0.96 0.01 85);
-    --primary: oklch(0.78 0.14 68);
-    --primary-foreground: oklch(0.22 0.04 50);
-    --secondary: oklch(0.28 0.015 50);
-    --secondary-foreground: oklch(0.96 0.01 85);
-    --muted: oklch(0.28 0.015 50);
-    --muted-foreground: oklch(0.74 0.02 80);
-    --accent: oklch(0.3 0.03 55);
-    --accent-foreground: oklch(0.96 0.02 85);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 12%);
-    --input: oklch(1 0 0 / 16%);
-    --ring: oklch(0.78 0.14 68);
-  }
+/* Dark theme: applied when <html> has the "dark" class. */
+.dark {
+  --background: oklch(0.16 0.012 275);
+  --foreground: oklch(0.97 0.005 275);
+  --card: oklch(0.2 0.015 275);
+  --card-foreground: oklch(0.97 0.005 275);
+  --popover: oklch(0.2 0.015 275);
+  --popover-foreground: oklch(0.97 0.005 275);
+  --primary: oklch(0.68 0.18 277);
+  --primary-foreground: oklch(0.15 0.03 275);
+  --secondary: oklch(0.27 0.02 275);
+  --secondary-foreground: oklch(0.97 0.005 275);
+  --muted: oklch(0.27 0.02 275);
+  --muted-foreground: oklch(0.72 0.02 275);
+  --accent: oklch(0.3 0.05 277);
+  --accent-foreground: oklch(0.97 0.01 275);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.68 0.18 277);
 }
 
 @layer base {
