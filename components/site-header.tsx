@@ -8,11 +8,15 @@ import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { cn } from "@/lib/utils"
 
-// Shared top bar. Dashboard is linked now; its page comes in a later step.
+// Pages that use the sidebar layout instead of this top bar.
+const appRoutes = ["/dashboard", "/connect", "/review"]
+
 export function SiteHeader() {
   const pathname = usePathname()
   const onDashboard = pathname === "/dashboard"
   const onLogin = pathname === "/login"
+
+  if (appRoutes.some((route) => pathname.startsWith(route))) return null
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md">

@@ -1,0 +1,118 @@
+// Fake data and fake "agents". Every function waits a moment and returns
+// hardcoded results. Later we replace each one with a real API call.
+
+export type RepoProfile = {
+    name: string
+    url: string
+    description: string
+    languages: string[]
+    dependencies: string[]
+    readmeSummary: string
+  }
+  
+  export type Captions = { linkedin: string; devto: string }
+  
+  export type Claim = { text: string; supported: boolean; evidence?: string }
+  
+  export type VideoTheme = { id: string; name: string; description: string }
+  
+  export type Project = {
+    id: string
+    name: string
+    url: string
+    status: "Draft ready" | "Needs review" | "Published"
+    updated: string
+  }
+  
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  
+  // Agent 1: Repo Analyzer
+  export async function analyzeRepo(url: string): Promise<RepoProfile> {
+    await wait(1500)
+    const name = url.split("/").filter(Boolean).pop() ?? "my-project"
+    return {
+      name,
+      url,
+      description: "A web app that helps developers share their projects.",
+      languages: ["TypeScript", "CSS"],
+      dependencies: ["next", "react", "tailwindcss", "supabase-js"],
+      readmeSummary:
+        "Explains setup, main features, and how to run the project locally.",
+    }
+  }
+  
+  // Agent 2: Content Generator
+  export async function generateCaptions(profile: RepoProfile): Promise<Captions> {
+    await wait(1500)
+    return {
+      linkedin: `I just built ${profile.name}! It is written in ${profile.languages.join(
+        " and "
+      )} and helps developers share their work. Check it out on GitHub.`,
+      devto: `# Building ${profile.name}\n\nIn this post I walk through how ${profile.name} works, the stack I used (${profile.dependencies.join(
+        ", "
+      )}), and what I learned along the way.`,
+    }
+  }
+  
+  // Agent 4: Suggestion Agent
+  export async function suggestThemes(): Promise<VideoTheme[]> {
+    await wait(800)
+    return [
+      {
+        id: "clean",
+        name: "Clean Demo",
+        description: "Bright, minimal screens with short captions.",
+      },
+      {
+        id: "dev",
+        name: "Developer Focus",
+        description: "Dark code-style visuals with the tech stack highlighted.",
+      },
+    ]
+  }
+  
+  // Agent 5: Checker Agent
+  export async function checkClaims(captions: Captions): Promise<Claim[]> {
+    await wait(1200)
+    return [
+      { text: "Written in TypeScript", supported: true, evidence: "package.json" },
+      { text: "Uses Supabase for auth", supported: true, evidence: "package.json" },
+      { text: "Supports Docker deployment", supported: false },
+    ]
+  }
+  
+  // Agent 7: Publishing Agent
+  export async function publish(
+    platform: "linkedin" | "devto"
+  ): Promise<{ ok: boolean; url: string }> {
+    await wait(1500)
+    return { ok: true, url: `https://example.com/${platform}/post-123` }
+  }
+  
+  // Past projects shown on the dashboard
+  export async function listProjects(): Promise<Project[]> {
+    await wait(500)
+    return [
+      {
+        id: "1",
+        name: "weather-app",
+        url: "https://github.com/demo/weather-app",
+        status: "Published",
+        updated: "2 days ago",
+      },
+      {
+        id: "2",
+        name: "chat-bot",
+        url: "https://github.com/demo/chat-bot",
+        status: "Needs review",
+        updated: "Yesterday",
+      },
+      {
+        id: "3",
+        name: "portfolio-site",
+        url: "https://github.com/demo/portfolio-site",
+        status: "Draft ready",
+        updated: "Today",
+      },
+    ]
+  }
