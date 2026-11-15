@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -83,7 +84,11 @@ export default function DashboardPage() {
               {profile.readmeSummary}
             </p>
             <div>
-              <Button size="sm">Generate content</Button>
+            <Button asChild size="sm">
+  <Link href={`/dashboard/pipeline?repo=${encodeURIComponent(profile.url)}`}>
+    Generate content
+  </Link>
+</Button>
             </div>
           </CardContent>
         </Card>
