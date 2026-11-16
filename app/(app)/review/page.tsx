@@ -44,6 +44,7 @@ export default function ReviewPage() {
   const [captions, setCaptions] = useState<Captions | null>(null)
   const [claims, setClaims] = useState<Claim[]>([])
   const [theme, setTheme] = useState<VideoTheme | null>(null)
+  const [wantsVideo, setWantsVideo] = useState(true)
   const [regenerating, setRegenerating] = useState(false)
   const [approved, setApproved] = useState(false)
   const [publishing, setPublishing] = useState<Platform | null>(null)
@@ -68,6 +69,9 @@ export default function ReviewPage() {
         setCaptions(saved.captions)
         setClaims(saved.claims)
         setTheme(saved.theme ?? null)
+        if (saved.wantsVideo !== undefined) {
+          setWantsVideo(Boolean(saved.wantsVideo))
+        }
       } else {
         const p = await analyzeRepo("https://github.com/demo/weather-app")
         const c = await generateCaptions(p)
@@ -107,12 +111,16 @@ export default function ReviewPage() {
         let c: Captions | null = null
         let cl: Claim[] = []
         let th: VideoTheme | null = null
+        let hasVideo = true
 
         if (saved?.captions && saved?.claims) {
           p = saved.profile ?? null
           c = saved.captions
           cl = saved.claims
           th = saved.theme ?? null
+          if (saved.wantsVideo !== undefined) {
+            hasVideo = Boolean(saved.wantsVideo)
+          }
         } else {
           p = await analyzeRepo("https://github.com/demo/weather-app")
           c = await generateCaptions(p)
@@ -133,6 +141,7 @@ export default function ReviewPage() {
           setCaptions(c)
           setClaims(cl)
           setTheme(th)
+          setWantsVideo(hasVideo)
           setConnected({ linkedin: isLinkedin, devto: isDevto })
         }
       } catch {
@@ -278,34 +287,36 @@ export default function ReviewPage() {
             </TabsContent>
           </Tabs>
 
-          {/* Video preview placeholder card */}
-          <Card className="shadow-sm">
-            <CardContent className="flex flex-col gap-3 py-4">
-              <div className="relative flex h-36 items-center justify-center gap-2 rounded-lg bg-zinc-950 text-white overflow-hidden border">
-                <div className="flex flex-col items-center gap-2 z-10">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-primary/20 text-primary">
-                    <Play className="ml-0.5 size-5 fill-current" />
+          {/* Video preview placeholder card (only shown if user created a video) */}
+          {wantsVideo && (
+            <Card className="shadow-sm">
+              <CardContent className="flex flex-col gap-3 py-4">
+                <div className="relative flex h-36 items-center justify-center gap-2 rounded-lg bg-zinc-950 text-white overflow-hidden border">
+                  <div className="flex flex-col items-center gap-2 z-10">
+                    <div className="flex size-10 items-center justify-center rounded-full bg-primary/20 text-primary">
+                      <Play className="ml-0.5 size-5 fill-current" />
+                    </div>
+                    <span className="text-xs font-medium text-zinc-300">
+                      Showcase Video Preview (30s)
+                    </span>
                   </div>
-                  <span className="text-xs font-medium text-zinc-300">
-                    Showcase Video Preview (30s)
-                  </span>
                 </div>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">
-                  Theme:{" "}
-                  <span className="font-medium text-foreground">
-                    {theme ? theme.name : "Clean Demo"}
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">
+                    Theme:{" "}
+                    <span className="font-medium text-foreground">
+                      {theme ? theme.name : "Clean Demo"}
+                    </span>
                   </span>
-                </span>
-                <Button asChild variant="outline" size="sm" className="h-8 text-xs">
-                  <Link href="/dashboard/video">
-                    <Film className="mr-1.5 size-3.5" /> Watch full video
-                  </Link>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+                  <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+                    <Link href="/dashboard/video">
+                      <Film className="mr-1.5 size-3.5" /> Watch full video
+                    </Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Checker results (right) */}

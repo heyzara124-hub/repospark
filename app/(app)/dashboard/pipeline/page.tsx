@@ -13,11 +13,21 @@ import {
   Clock,
   FolderGit2,
   Loader2,
+  MinusCircle,
   RefreshCw,
+  Video,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import {
   analyzeRepo,
@@ -29,7 +39,7 @@ import {
   type VideoTheme,
 } from "@/lib/mock"
 
-type Status = "pending" | "running" | "waiting" | "done" | "error"
+type Status = "pending" | "running" | "waiting" | "done" | "error" | "skipped"
 
 // The 7 stages from the proposal, in order (index 0 to 6).
 const stageNames = [
@@ -48,6 +58,7 @@ const statusText: Record<Status, string> = {
   waiting: "Waiting for you",
   done: "Done",
   error: "Failed",
+  skipped: "Skipped",
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -59,6 +70,8 @@ function StatusIcon({ status }: { status: Status }) {
   if (status === "waiting") return <Clock className="size-4 text-primary" />
   if (status === "error")
     return <AlertTriangle className="size-4 text-destructive" />
+  if (status === "skipped")
+    return <MinusCircle className="size-4 text-muted-foreground/60" />
   return <Circle className="size-4 text-muted-foreground" />
 }
 
@@ -69,6 +82,8 @@ function PipelineView() {
   )
   const [themes, setThemes] = useState<VideoTheme[]>([])
   const [chosen, setChosen] = useState<string | null>(null)
+  const [showVideoDialog, setShowVideoDialog] = useState(false)
+  const [wantsVideo, setWantsVideo] = useState<boolean | null>(null)
   const [stageError, setStageError] = useState<{ index: number; message: string } | null>(null)
 
   // Keeps results between steps without re-rendering the page.
@@ -91,13 +106,8 @@ function PipelineView() {
       data.current.captions = await generateCaptions(data.current.profile)
       setStatus(1, "done")
 
-      // Video capture and theme suggestions run side by side.
-      setStatus(2, "running")
-      setStatus(3, "running")
-      const [suggested] = await Promise.all([suggestThemes(), wait(2000)])
-      setThemes(suggested)
-      setStatus(3, "done")
-      setStatus(2, "waiting") // the video needs a theme before it renders
+      // Pause here and present the decision dialog
+      setShowVideoDialog(true)
     } catch {
       setStatus(0, "error")
       setStageError({
@@ -107,14 +117,73 @@ function PipelineView() {
     }
   }, [repo])
 
-  // Stages 1 to 4 start automatically when the page opens.
+  // Stages 0 and 1 start automatically when the page opens.
   useEffect(() => {
     if (started.current || !repo) return
     started.current = true
     runInitialStages()
   }, [repo, runInitialStages])
 
-  // Runs after the user clicks a theme card.
+  // Handles decision: "Yes, create video" vs "No, skip video"
+  async function handleVideoDecision(createVideo: boolean) {
+    setShowVideoDialog(false)
+    setWantsVideo(createVideo)
+
+    if (createVideo) {
+      // User wants video: run video capture and theme suggestions
+      try {
+        setStatus(2, "running")
+        setStatus(3, "running")
+        const [suggested] = await Promise.all([suggestThemes(), wait(2000)])
+        setThemes(suggested)
+        setStatus(3, "done")
+        setStatus(2, "waiting") // Waiting for user to pick a theme
+      } catch {
+        setStatus(2, "error")
+        setStageError({
+          index: 2,
+          message: "Failed while loading video themes. Please retry.",
+        })
+      }
+    } else {
+      // User skips video: mark video & theme stages as Skipped, run Checker immediately
+      setStatus(2, "skipped")
+      setStatus(3, "skipped")
+
+      try {
+        setStatus(4, "running")
+        const captions =
+          data.current.captions ?? (await generateCaptions(data.current.profile!))
+        const claims = await checkClaims(captions)
+        setStatus(4, "done")
+
+        // Save session without video
+        try {
+          sessionStorage.setItem(
+            "repospark-session",
+            JSON.stringify({
+              ...data.current,
+              claims,
+              theme: null,
+              wantsVideo: false,
+            })
+          )
+        } catch {
+          // ignore
+        }
+
+        setStatus(5, "waiting")
+      } catch {
+        setStatus(4, "error")
+        setStageError({
+          index: 4,
+          message: "Failed during claim checking. Please retry this step.",
+        })
+      }
+    }
+  }
+
+  // Runs after the user clicks a theme card (when video is chosen)
   async function handleChoose(theme: VideoTheme) {
     setChosen(theme.id)
     setStageError(null)
@@ -125,15 +194,21 @@ function PipelineView() {
       setStatus(2, "done")
 
       setStatus(4, "running")
-      const captions = data.current.captions ?? (await generateCaptions(data.current.profile!))
+      const captions =
+        data.current.captions ?? (await generateCaptions(data.current.profile!))
       const claims = await checkClaims(captions)
       setStatus(4, "done")
 
-      // Save everything so the video and review pages can read it later.
+      // Save everything including chosen theme and wantsVideo flag
       try {
         sessionStorage.setItem(
           "repospark-session",
-          JSON.stringify({ ...data.current, claims, theme })
+          JSON.stringify({
+            ...data.current,
+            claims,
+            theme,
+            wantsVideo: true,
+          })
         )
       } catch {
         // Storage can be blocked; pages will show sample data.
@@ -153,9 +228,15 @@ function PipelineView() {
     if (!stageError) return
     if (stageError.index === 0) {
       await runInitialStages()
-    } else if (stageError.index === 4 && chosen) {
-      const selectedTheme = themes.find((t) => t.id === chosen)
-      if (selectedTheme) await handleChoose(selectedTheme)
+    } else if (stageError.index === 2) {
+      await handleVideoDecision(true)
+    } else if (stageError.index === 4) {
+      if (wantsVideo && chosen) {
+        const selectedTheme = themes.find((t) => t.id === chosen)
+        if (selectedTheme) await handleChoose(selectedTheme)
+      } else {
+        await handleVideoDecision(false)
+      }
     }
   }
 
@@ -184,7 +265,7 @@ function PipelineView() {
     )
   }
 
-  const themePickerOpen = themes.length > 0 && chosen === null
+  const themePickerOpen = wantsVideo === true && themes.length > 0 && chosen === null
   const reviewReady = statuses[5] === "waiting"
 
   return (
@@ -228,42 +309,92 @@ function PipelineView() {
       {/* The 7 stages */}
       <Card className="shadow-md">
         <CardContent className="flex flex-col gap-1 py-4">
-          {stageNames.map((name, index) => (
-            <div
-              key={name}
-              className={cn(
-                "flex items-center justify-between gap-4 rounded-lg px-3 py-2.5 transition-colors duration-300",
-                statuses[index] === "running" && "bg-accent/60",
-                statuses[index] === "error" && "bg-destructive/10"
-              )}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <StatusIcon status={statuses[index]} />
-                <span className="text-sm truncate">
-                  <span className="mr-2 font-mono text-xs text-muted-foreground">
-                    0{index + 1}.
-                  </span>
-                  {name}
-                </span>
-              </div>
-              <span
+          {stageNames.map((name, index) => {
+            const isSkipped = statuses[index] === "skipped"
+            return (
+              <div
+                key={name}
                 className={cn(
-                  "text-xs shrink-0",
-                  statuses[index] === "pending" && "text-muted-foreground",
-                  statuses[index] === "running" && "text-primary font-medium",
-                  statuses[index] === "done" && "text-muted-foreground",
-                  statuses[index] === "waiting" && "text-primary font-medium",
-                  statuses[index] === "error" && "text-destructive font-medium"
+                  "flex items-center justify-between gap-4 rounded-lg px-3 py-2.5 transition-colors duration-300",
+                  statuses[index] === "running" && "bg-accent/60",
+                  statuses[index] === "error" && "bg-destructive/10",
+                  isSkipped && "opacity-50 bg-muted/20"
                 )}
               >
-                {statusText[statuses[index]]}
-              </span>
-            </div>
-          ))}
+                <div className="flex items-center gap-3 min-w-0">
+                  <StatusIcon status={statuses[index]} />
+                  <span
+                    className={cn(
+                      "text-sm truncate",
+                      isSkipped && "text-muted-foreground line-through"
+                    )}
+                  >
+                    <span className="mr-2 font-mono text-xs text-muted-foreground">
+                      0{index + 1}.
+                    </span>
+                    {name}
+                  </span>
+                </div>
+                <span
+                  className={cn(
+                    "text-xs shrink-0 font-medium",
+                    statuses[index] === "pending" && "text-muted-foreground font-normal",
+                    statuses[index] === "running" && "text-primary",
+                    statuses[index] === "done" && "text-muted-foreground font-normal",
+                    statuses[index] === "waiting" && "text-primary",
+                    statuses[index] === "error" && "text-destructive",
+                    isSkipped && "text-muted-foreground italic font-normal"
+                  )}
+                >
+                  {statusText[statuses[index]]}
+                </span>
+              </div>
+            )
+          })}
         </CardContent>
       </Card>
 
-      {/* Video theme picker (appears at stage 4) */}
+      {/* Decision Dialog: "Make a video?" */}
+      <Dialog open={showVideoDialog}>
+        <DialogContent
+          showClose={false}
+          onInteractOutside={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => e.preventDefault()}
+          onPointerDownOutside={(e) => e.preventDefault()}
+          className="w-[calc(100vw-2rem)] max-w-md p-5 sm:p-6"
+        >
+          <DialogHeader>
+            <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary sm:mx-0">
+              <Video className="size-6" />
+            </div>
+            <DialogTitle className="mt-2 text-xl font-semibold">
+              Do you want to create a Remotion showcase video for this project?
+            </DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm leading-relaxed text-muted-foreground">
+              RepoSpark can generate an animated 16:9 product showcase video tailored to your repository, or you can skip directly to post reviews.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleVideoDecision(false)}
+              className="h-10 w-full sm:w-auto"
+            >
+              No, skip video
+            </Button>
+            <Button
+              type="button"
+              onClick={() => handleVideoDecision(true)}
+              className="h-10 w-full sm:w-auto font-medium"
+            >
+              <Video className="mr-1.5 size-4" /> Yes, create video
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Video theme picker (appears at stage 4 if user chose video) */}
       {themePickerOpen && (
         <div className="flex flex-col gap-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-500">
           <div>
@@ -307,7 +438,7 @@ function PipelineView() {
         </div>
       )}
 
-      {/* Shows after a theme is picked */}
+      {/* Shows after a theme is picked (if user chose video) */}
       {chosen && (
         <div className="rounded-lg border bg-muted/30 px-4 py-3 text-sm text-muted-foreground flex items-center justify-between">
           <span>Selected video theme:</span>
@@ -317,14 +448,30 @@ function PipelineView() {
         </div>
       )}
 
-      {/* Goes to the video preview screen */}
+      {/* Shows when video was skipped */}
+      {wantsVideo === false && statuses[4] === "done" && (
+        <div className="rounded-lg border border-dashed bg-muted/20 px-4 py-3 text-sm text-muted-foreground flex items-center justify-between">
+          <span>Showcase video:</span>
+          <span className="font-medium italic text-muted-foreground">Skipped by choice</span>
+        </div>
+      )}
+
+      {/* Final Button: goes to /dashboard/video only if user chose Yes, otherwise to /review */}
       {reviewReady && (
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
-          <Button asChild className="h-10 px-5">
-            <Link href="/dashboard/video">
-              Continue to video preview <ArrowRight className="ml-1.5 size-4" />
-            </Link>
-          </Button>
+          {wantsVideo ? (
+            <Button asChild className="h-10 px-5">
+              <Link href="/dashboard/video">
+                Continue to video preview <ArrowRight className="ml-1.5 size-4" />
+              </Link>
+            </Button>
+          ) : (
+            <Button asChild className="h-10 px-5">
+              <Link href="/review">
+                Continue to review <ArrowRight className="ml-1.5 size-4" />
+              </Link>
+            </Button>
+          )}
           <Button asChild variant="outline" className="h-10 px-4">
             <Link href="/dashboard">Back to Dashboard</Link>
           </Button>

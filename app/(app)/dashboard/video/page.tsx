@@ -48,6 +48,7 @@ export default function VideoPreviewPage() {
   const [mounted, setMounted] = useState(false)
   const [profile, setProfile] = useState<RepoProfile | null>(null)
   const [theme, setTheme] = useState<VideoTheme | null>(null)
+  const [wantsVideo, setWantsVideo] = useState(true)
   const [rendering, setRendering] = useState(true)
   const [renderProgress, setRenderProgress] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -68,12 +69,14 @@ export default function VideoPreviewPage() {
   useEffect(() => {
     let savedProfile: RepoProfile | null = null
     let savedTheme: VideoTheme | null = null
+    let savedWantsVideo = true
     try {
       const raw = sessionStorage.getItem("repospark-session")
       if (raw) {
         const saved = JSON.parse(raw)
         if (saved.profile) savedProfile = saved.profile
         if (saved.theme) savedTheme = saved.theme
+        if (saved.wantsVideo !== undefined) savedWantsVideo = Boolean(saved.wantsVideo)
       }
     } catch {
       // Storage access can be restricted; fallback gracefully
@@ -82,6 +85,10 @@ export default function VideoPreviewPage() {
     queueMicrotask(() => {
       if (savedProfile) setProfile(savedProfile)
       if (savedTheme) setTheme(savedTheme)
+      setWantsVideo(savedWantsVideo)
+      if (!savedWantsVideo && !savedTheme) {
+        setRendering(false)
+      }
       setMounted(true)
     })
   }, [])
@@ -211,8 +218,8 @@ export default function VideoPreviewPage() {
     )
   }
 
-  // Empty state if no session exists and user navigated directly
-  if (!profile && !theme && !rendering) {
+  // Empty state if video creation was skipped or no session exists
+  if ((!wantsVideo || (!profile && !theme)) && !rendering) {
     return (
       <div className="mx-auto flex max-w-2xl flex-col items-center justify-center py-16 text-center">
         <Card className="w-full">
@@ -220,21 +227,24 @@ export default function VideoPreviewPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <Film className="size-6" />
             </div>
-            <CardTitle className="mt-3 text-xl">No Video Generated Yet</CardTitle>
+            <CardTitle className="mt-3 text-xl">
+              {!wantsVideo ? "Video Generation Skipped" : "No Video Generated Yet"}
+            </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col items-center gap-4 text-sm text-muted-foreground">
             <p className="max-w-md">
-              You haven&apos;t run a repository through the pipeline yet. Run a repo to
-              generate AI captions, claim checks, and a showcase video.
+              {!wantsVideo
+                ? `You chose to skip the showcase video for ${profile?.name ?? "this project"}. You can generate a video now or proceed to the review screen.`
+                : "You haven't run a repository through the pipeline yet. Run a repo to generate AI captions, claim checks, and a showcase video."}
             </p>
             <div className="flex flex-wrap justify-center gap-3 pt-2">
-              <Button asChild>
-                <Link href="/dashboard">
-                  <ArrowLeft className="mr-1.5 size-4" /> Go to Dashboard
-                </Link>
+              <Button onClick={handleLoadSample}>
+                <Film className="mr-1.5 size-4" /> Generate video now
               </Button>
-              <Button variant="outline" onClick={handleLoadSample}>
-                Load sample demo project
+              <Button asChild variant="outline">
+                <Link href="/review">
+                  Continue to review <ArrowRight className="ml-1.5 size-4" />
+                </Link>
               </Button>
             </div>
           </CardContent>
