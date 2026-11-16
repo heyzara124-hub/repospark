@@ -460,8 +460,24 @@ export default function VideoPreviewPage() {
               {/* Scrubber timeline */}
               <div
                 onClick={handleScrub}
-                className="group/timeline relative mb-2 h-1.5 w-full cursor-pointer rounded-full bg-white/20 transition-all hover:h-2.5"
-                title="Click to seek"
+                role="slider"
+                tabIndex={0}
+                aria-label="Video timeline scrubber"
+                aria-valuemin={0}
+                aria-valuemax={TOTAL_DURATION}
+                aria-valuenow={Math.round(currentTime)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") {
+                    setCurrentTime((t) => Math.min(TOTAL_DURATION, t + 5))
+                  } else if (e.key === "ArrowLeft") {
+                    setCurrentTime((t) => Math.max(0, t - 5))
+                  } else if (e.key === " ") {
+                    e.preventDefault()
+                    togglePlay()
+                  }
+                }}
+                className="group/timeline relative mb-2 h-2 w-full cursor-pointer rounded-full bg-white/20 transition-all hover:h-3 focus-visible:ring-2 focus-visible:ring-primary outline-none"
+                title="Click or use arrow keys to seek"
               >
                 {/* Scene markers */}
                 {scenes.map((scene) => (
@@ -483,11 +499,11 @@ export default function VideoPreviewPage() {
 
               {/* Controls buttons row */}
               <div className="flex items-center justify-between text-xs text-zinc-300">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={togglePlay}
-                    className="rounded p-1 hover:text-white transition-colors"
+                    className="flex size-8 items-center justify-center rounded-lg hover:bg-white/10 hover:text-white transition-colors"
                     aria-label={playing ? "Pause" : "Play"}
                   >
                     {playing ? (
@@ -500,14 +516,14 @@ export default function VideoPreviewPage() {
                   <button
                     type="button"
                     onClick={() => setCurrentTime(0)}
-                    className="rounded p-1 hover:text-white transition-colors"
+                    className="flex size-8 items-center justify-center rounded-lg hover:bg-white/10 hover:text-white transition-colors"
                     title="Restart video"
                     aria-label="Restart"
                   >
                     <RotateCcw className="size-3.5" />
                   </button>
 
-                  <span className="font-mono text-xs">
+                  <span className="font-mono text-xs pl-1">
                     {formatTime(currentTime)} / {formatTime(TOTAL_DURATION)}
                   </span>
 
@@ -516,11 +532,11 @@ export default function VideoPreviewPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setIsMuted((m) => !m)}
-                    className="rounded p-1 hover:text-white transition-colors"
+                    className="flex size-8 items-center justify-center rounded-lg hover:bg-white/10 hover:text-white transition-colors"
                     aria-label={isMuted ? "Unmute" : "Mute"}
                   >
                     {isMuted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
@@ -529,7 +545,7 @@ export default function VideoPreviewPage() {
                   <button
                     type="button"
                     onClick={toggleFullscreen}
-                    className="rounded p-1 hover:text-white transition-colors"
+                    className="flex size-8 items-center justify-center rounded-lg hover:bg-white/10 hover:text-white transition-colors"
                     aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
                   >
                     {isFullscreen ? (

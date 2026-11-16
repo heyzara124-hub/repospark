@@ -46,20 +46,31 @@ export function AppSidebar() {
       </aside>
 
       {/* Mobile strip */}
-      <nav className="flex items-center gap-1 border-b px-2 py-2 md:hidden">
-        {links.map(({ href, label }) => (
-          <Link
-            key={href}
-            href={href}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm text-muted-foreground",
-              pathname.startsWith(href) && "bg-accent text-accent-foreground"
-            )}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <div className="flex items-center justify-between border-b px-3 py-2 md:hidden">
+        <Link
+          href="/"
+          className="flex items-center gap-1.5 font-semibold tracking-tight text-sm"
+        >
+          <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <Sparkles className="size-3" />
+          </span>
+          RepoSpark
+        </Link>
+        <nav className="flex items-center gap-1">
+          {links.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground",
+                pathname.startsWith(href) && "bg-accent text-accent-foreground font-medium"
+              )}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
     </>
   )
 }

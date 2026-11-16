@@ -186,7 +186,7 @@ export default function HomePage() {
           </p>
 
           {/* Words slide in, then the last line keeps swapping */}
-          <h1 className="mt-6 max-w-3xl text-4xl leading-[1.15] font-semibold tracking-tight sm:text-6xl">
+          <h1 className="mt-6 max-w-3xl text-3xl leading-[1.15] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
             <WordReveal text="Turn any GitHub repository into" baseDelay={150} />
             <RotatingWord
               className="text-primary"
@@ -263,7 +263,7 @@ export default function HomePage() {
                 // so a strip of every earlier card stays visible.
                 style={{ top: `${5 + index * 1.25}rem` }}
               >
-                <div className="flex h-56 flex-col justify-between rounded-xl border bg-card p-6 shadow-xl shadow-black/10 sm:h-64 sm:p-8">
+                <div className="flex min-h-56 flex-col justify-between rounded-xl border bg-card p-6 shadow-xl shadow-black/10 sm:min-h-64 sm:p-8">
                   <div className="flex items-start justify-between">
                     <span className="font-mono text-5xl font-semibold text-primary/80 sm:text-6xl">
                       {stage.step}
