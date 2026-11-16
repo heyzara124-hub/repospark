@@ -29,8 +29,12 @@ export default function ConnectPage() {
   // Load saved state when the page opens.
   useEffect(() => {
     try {
-      setLinkedin(localStorage.getItem("repospark-linkedin") === "1")
-      setDevto(localStorage.getItem("repospark-devto") === "1")
+      const isLinkedin = localStorage.getItem("repospark-linkedin") === "1"
+      const isDevto = localStorage.getItem("repospark-devto") === "1"
+      queueMicrotask(() => {
+        setLinkedin(isLinkedin)
+        setDevto(isDevto)
+      })
     } catch {
       // ignore
     }

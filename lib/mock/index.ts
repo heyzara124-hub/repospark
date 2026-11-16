@@ -73,6 +73,7 @@ export type RepoProfile = {
   
   // Agent 5: Checker Agent
   export async function checkClaims(captions: Captions): Promise<Claim[]> {
+    void captions
     await wait(1200)
     return [
       { text: "Written in TypeScript", supported: true, evidence: "package.json" },
