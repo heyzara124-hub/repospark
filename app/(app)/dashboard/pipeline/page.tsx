@@ -143,9 +143,12 @@ function PipelineView() {
         <CardContent className="flex flex-col gap-1 py-4">
           {stageNames.map((name, index) => (
             <div
-              key={name}
-              className="flex items-center justify-between gap-4 rounded-md px-2 py-2.5"
-            >
+            key={name}
+            className={cn(
+              "flex items-center justify-between gap-4 rounded-md px-2 py-2.5 transition-colors duration-300",
+              statuses[index] === "running" && "bg-accent/60"
+            )}
+          >
               <div className="flex items-center gap-3">
                 <StatusIcon status={statuses[index]} />
                 <span className="text-sm">
@@ -168,13 +171,13 @@ function PipelineView() {
 
       {/* Video theme picker (appears at stage 4) */}
       {themePickerOpen && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-500">
           <h2 className="text-lg font-medium">Choose a video theme</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {themes.map((theme) => (
               <Card
                 key={theme.id}
-                className="cursor-pointer transition-colors hover:border-primary"
+                className="cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:border-primary hover:shadow-lg"
                 onClick={() => handleChoose(theme)}
               >
                 <CardHeader>

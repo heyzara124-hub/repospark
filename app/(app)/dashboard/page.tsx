@@ -65,7 +65,7 @@ export default function DashboardPage() {
 
       {/* Result of the (fake) Repo Analyzer */}
       {profile && (
-        <Card>
+        <Card className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
           <CardHeader>
             <CardTitle>{profile.name}</CardTitle>
           </CardHeader>
@@ -101,7 +101,10 @@ export default function DashboardPage() {
           <p className="text-sm text-muted-foreground">Loading...</p>
         ) : (
           projects.map((project) => (
-            <Card key={project.id}>
+            <Card
+  key={project.id}
+  className="transition-colors hover:border-primary/50"
+>
               <CardContent className="flex items-center justify-between gap-4 py-4">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{project.name}</p>
