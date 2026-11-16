@@ -15,6 +15,52 @@ export type RepoProfile = {
   export type Claim = { text: string; supported: boolean; evidence?: string }
   
   export type VideoTheme = { id: string; name: string; description: string }
+
+  export type VideoScene = {
+    id: string
+    title: string
+    duration: string
+    startTime: number
+    endTime: number
+    description: string
+  }
+
+  export function getDefaultScenes(projectName = "weather-app"): VideoScene[] {
+    return [
+      {
+        id: "intro",
+        title: "Intro",
+        duration: "0:00 - 0:06",
+        startTime: 0,
+        endTime: 6,
+        description: `Project title (${projectName}), hook, and initial problem statement.`,
+      },
+      {
+        id: "stack",
+        title: "Tech stack",
+        duration: "0:06 - 0:14",
+        startTime: 6,
+        endTime: 14,
+        description: "Architecture breakdown, language badges, and core dependencies.",
+      },
+      {
+        id: "features",
+        title: "Features",
+        duration: "0:14 - 0:24",
+        startTime: 14,
+        endTime: 24,
+        description: "Live dashboard demonstration and evidence-backed claims.",
+      },
+      {
+        id: "outro",
+        title: "Outro",
+        duration: "0:24 - 0:30",
+        startTime: 24,
+        endTime: 30,
+        description: "Final recap and direct call to action to star the GitHub repository.",
+      },
+    ]
+  }
   
   export type Project = {
     id: string

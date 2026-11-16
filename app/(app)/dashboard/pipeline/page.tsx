@@ -209,11 +209,11 @@ function PipelineView() {
         </p>
       )}
 
-      {/* Goes to the review screen (built in the next batch) */}
+      {/* Goes to the video preview screen */}
       {reviewReady && (
-        <div>
+        <div className="flex gap-3">
           <Button asChild>
-            <Link href="/review">Go to review</Link>
+            <Link href="/dashboard/video">Continue to video preview</Link>
           </Button>
         </div>
       )}
