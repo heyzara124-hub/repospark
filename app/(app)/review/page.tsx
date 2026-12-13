@@ -19,8 +19,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import {
-  analyzeRepo,
   checkClaims,
+  demoRepoProfile,
   generateCaptions,
   publish,
   type Captions,
@@ -73,7 +73,7 @@ export default function ReviewPage() {
           setWantsVideo(Boolean(saved.wantsVideo))
         }
       } else {
-        const p = await analyzeRepo("https://github.com/demo/weather-app")
+        const p = demoRepoProfile()
         const c = await generateCaptions(p)
         const cl = await checkClaims(c)
         setProfile(p)
@@ -122,7 +122,7 @@ export default function ReviewPage() {
             hasVideo = Boolean(saved.wantsVideo)
           }
         } else {
-          p = await analyzeRepo("https://github.com/demo/weather-app")
+          p = demoRepoProfile()
           c = await generateCaptions(p)
           cl = await checkClaims(c)
         }

@@ -25,8 +25,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
-  analyzeRepo,
   checkClaims,
+  demoRepoProfile,
   generateCaptions,
   getDefaultScenes,
   type RepoProfile,
@@ -178,7 +178,7 @@ export default function VideoPreviewPage() {
   }
 
   async function handleLoadSample() {
-    const sampleProfile = await analyzeRepo("https://github.com/demo/weather-app")
+    const sampleProfile = demoRepoProfile()
     const sampleCaptions = await generateCaptions(sampleProfile)
     const sampleClaims = await checkClaims(sampleCaptions)
     const sampleTheme: VideoTheme = {

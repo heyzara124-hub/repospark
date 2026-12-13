@@ -69,8 +69,12 @@ export default function DashboardPage() {
     try {
       const result = await analyzeRepo(trimmed)
       setProfile(result)
-    } catch {
-      setError("Failed to analyze the repository. Please check the URL and try again.")
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to analyze the repository. Please check the URL and try again."
+      )
     } finally {
       setLoading(false)
     }
@@ -139,7 +143,7 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Result of the (fake) Repo Analyzer */}
+      {/* Result of the Repo Analyzer */}
       {profile && (
         <Card className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 shadow-md border-primary/30">
           <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">

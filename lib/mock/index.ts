@@ -1,5 +1,4 @@
-// Fake data and fake "agents". Every function waits a moment and returns
-// hardcoded results. Later we replace each one with a real API call.
+// Most agents still return hardcoded data. Repo Analyzer calls /api/analyze.
 
 export type RepoProfile = {
     name: string
@@ -8,6 +7,9 @@ export type RepoProfile = {
     languages: string[]
     dependencies: string[]
     readmeSummary: string
+    stars?: number
+    mainLanguage?: string | null
+    structure?: string[]
   }
   
   export type Captions = { linkedin: string; devto: string }
@@ -72,19 +74,64 @@ export type RepoProfile = {
   
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
   
-  // Agent 1: Repo Analyzer
-  export async function analyzeRepo(url: string): Promise<RepoProfile> {
-    await wait(1500)
-    const name = url.split("/").filter(Boolean).pop() ?? "my-project"
+  // Sample profile for review and video pages when no real analysis is saved.
+  // That demo URL is not a public GitHub repository.
+  export function demoRepoProfile(): RepoProfile {
     return {
-      name,
-      url,
+      name: "weather-app",
+      url: "https://github.com/demo/weather-app",
       description: "A web app that helps developers share their projects.",
       languages: ["TypeScript", "CSS"],
       dependencies: ["next", "react", "tailwindcss", "supabase-js"],
       readmeSummary:
         "Explains setup, main features, and how to run the project locally.",
     }
+  }
+
+  // Agent 1: Repo Analyzer
+  export async function analyzeRepo(url: string): Promise<RepoProfile> {
+    const response = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repoUrl: url }),
+    })
+
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch {
+      throw new Error("Failed to analyze the repository. Please try again.")
+    }
+
+    if (!response.ok) {
+      const message =
+        payload &&
+        typeof payload === "object" &&
+        "error" in payload &&
+        typeof payload.error === "string"
+          ? payload.error
+          : "Failed to analyze the repository. Please try again."
+      throw new Error(message)
+    }
+
+    if (!isRepoProfile(payload)) {
+      throw new Error("Failed to analyze the repository. Please try again.")
+    }
+
+    return payload
+  }
+
+  function isRepoProfile(value: unknown): value is RepoProfile {
+    if (!value || typeof value !== "object") return false
+    const profile = value as Record<string, unknown>
+    return (
+      typeof profile.name === "string" &&
+      typeof profile.url === "string" &&
+      typeof profile.description === "string" &&
+      Array.isArray(profile.languages) &&
+      Array.isArray(profile.dependencies) &&
+      typeof profile.readmeSummary === "string"
+    )
   }
   
   // Agent 2: Content Generator

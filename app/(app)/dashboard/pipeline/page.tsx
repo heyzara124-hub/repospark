@@ -107,11 +107,14 @@ function PipelineView({ repo }: { repo: string }) {
 
       // Pause here and present the decision dialog
       setShowVideoDialog(true)
-    } catch {
+    } catch (err) {
       setStatus(0, "error")
       setStageError({
         index: 0,
-        message: "Failed while running initial agent stages. Please retry.",
+        message:
+          err instanceof Error && err.message
+            ? err.message
+            : "Failed while running initial agent stages. Please retry.",
       })
     }
   }, [repo])
