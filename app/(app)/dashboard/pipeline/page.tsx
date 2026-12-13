@@ -75,8 +75,7 @@ function StatusIcon({ status }: { status: Status }) {
   return <Circle className="size-4 text-muted-foreground" />
 }
 
-function PipelineView() {
-  const repo = useSearchParams().get("repo") ?? ""
+function PipelineView({ repo }: { repo: string }) {
   const [statuses, setStatuses] = useState<Status[]>(
     stageNames.map(() => "pending")
   )
@@ -88,7 +87,7 @@ function PipelineView() {
 
   // Keeps results between steps without re-rendering the page.
   const data = useRef<{ profile?: RepoProfile; captions?: Captions }>({})
-  // Stops the pipeline from starting twice in development mode.
+  // Stops the pipeline from starting twice in React Strict Mode double-invoke.
   const started = useRef(false)
 
   function setStatus(index: number, status: Status) {
@@ -118,6 +117,8 @@ function PipelineView() {
   }, [repo])
 
   // Stages 0 and 1 start automatically when the page opens.
+  // Because PipelineView is keyed on `repo`, this component fully remounts
+  // for each new repo URL, so started.current always starts as false.
   useEffect(() => {
     if (started.current || !repo) return
     started.current = true
@@ -166,6 +167,7 @@ function PipelineView() {
               claims,
               theme: null,
               wantsVideo: false,
+              repoUrl: repo,
             })
           )
         } catch {
@@ -208,6 +210,7 @@ function PipelineView() {
             claims,
             theme,
             wantsVideo: true,
+            repoUrl: repo,
           })
         )
       } catch {
@@ -482,6 +485,11 @@ function PipelineView() {
 }
 
 // useSearchParams needs a Suspense wrapper in Next.js.
+function PipelinePageInner() {
+  const repo = useSearchParams().get("repo") ?? ""
+  return <PipelineView key={repo} repo={repo} />
+}
+
 export default function PipelinePage() {
   return (
     <Suspense
@@ -492,7 +500,7 @@ export default function PipelinePage() {
         </div>
       }
     >
-      <PipelineView />
+      <PipelinePageInner />
     </Suspense>
   )
 }
