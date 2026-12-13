@@ -79,6 +79,19 @@ function isGitHubName(value: string): boolean {
   return /^[A-Za-z0-9_.-]+$/.test(value) && value !== "." && value !== ".."
 }
 
+function githubHeaders(accept: string): HeadersInit {
+  const headers: Record<string, string> = {
+    Accept: accept,
+    "User-Agent": "repospark",
+    "X-GitHub-Api-Version": "2022-11-28",
+  }
+  // Optional: authenticated requests get a much higher rate limit.
+  // The token is only ever sent to api.github.com; never log or return it.
+  const token = process.env.GITHUB_TOKEN?.trim()
+  if (token) headers.Authorization = `Bearer ${token}`
+  return headers
+}
+
 async function github(
   path: string,
   accept = "application/vnd.github+json"
@@ -86,15 +99,18 @@ async function github(
   let response: Response
   try {
     response = await fetch(`https://api.github.com${path}`, {
-      headers: {
-        Accept: accept,
-        "User-Agent": "repospark",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
+      headers: githubHeaders(accept),
       cache: "no-store",
     })
   } catch {
     throw new AnalyzeError("Could not reach GitHub. Please try again.", 502)
+  }
+
+  if (response.status === 401) {
+    throw new AnalyzeError(
+      "GitHub rejected the server's credentials. Check the GITHUB_TOKEN configuration.",
+      502
+    )
   }
 
   if (response.status === 403 || response.status === 429) {
@@ -177,78 +193,116 @@ export async function POST(request: Request) {
   const parsed = parseRepoUrl(repoUrl)
   if (!parsed) return errorJson(INVALID_URL, 400)
 
-  const { owner, repo } = parsed
-  const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`
-
   try {
-    const repoResponse = await github(base)
-    if (repoResponse.status === 404) return errorJson(NOT_FOUND, 404)
-    if (!repoResponse.ok) {
-      return errorJson("Could not load this repository from GitHub. Please try again.", 502)
-    }
-
-    const repoData = (await repoResponse.json()) as GitHubRepo
-    if (repoData.private) return errorJson(PRIVATE, 403)
-    if (!repoData.name) return errorJson(NOT_FOUND, 404)
-
-    const [languagesResponse, readmeResponse, contentsResponse, packageResponse] =
-      await Promise.all([
-        github(`${base}/languages`),
-        github(`${base}/readme`, "application/vnd.github.raw"),
-        github(`${base}/contents`),
-        github(`${base}/contents/package.json`, "application/vnd.github.raw"),
-      ])
-
-    const mainLanguage = repoData.language ?? null
-    let languages: string[] = mainLanguage ? [mainLanguage] : []
-    if (languagesResponse.ok) {
-      languages = languageNames(await languagesResponse.json(), mainLanguage)
-    } else if (languagesResponse.status !== 404) {
-      return errorJson("Could not load this repository from GitHub. Please try again.", 502)
-    }
-
-    let readmeSummary = "No README found."
-    if (readmeResponse.ok) {
-      const readme = await readmeResponse.text()
-      const trimmed = readme.trim()
-      readmeSummary = trimmed
-        ? trimmed.length > README_LIMIT
-          ? `${trimmed.slice(0, README_LIMIT).trimEnd()}…`
-          : trimmed
-        : "No README found."
-    } else if (readmeResponse.status !== 404) {
-      return errorJson("Could not load this repository from GitHub. Please try again.", 502)
-    }
-
-    let structure: string[] = []
-    if (contentsResponse.ok) {
-      structure = folderEntries(await contentsResponse.json())
-    } else if (contentsResponse.status !== 404) {
-      return errorJson("Could not load this repository from GitHub. Please try again.", 502)
-    }
-
-    let dependencies: string[] = []
-    if (packageResponse.ok) {
-      dependencies = dependencyNames(await packageResponse.text())
-    } else if (packageResponse.status !== 404) {
-      return errorJson("Could not load this repository from GitHub. Please try again.", 502)
-    }
-
-    const profile: RepoProfile = {
-      name: repoData.name,
-      url: repoData.html_url ?? `https://github.com/${owner}/${repo}`,
-      description: repoData.description?.trim() || "No description provided.",
-      languages,
-      dependencies,
-      readmeSummary,
-      stars: repoData.stargazers_count ?? 0,
-      mainLanguage,
-      structure,
-    }
-
+    const profile = await analyzeCached(parsed.owner, parsed.repo)
     return Response.json(profile)
   } catch (error) {
     if (error instanceof AnalyzeError) return errorJson(error.message, error.status)
     return errorJson("Could not analyze this repository. Please try again.", 500)
+  }
+}
+
+// Reuse in-flight and recent analyses so repeated requests for the same repo
+// don't hit the GitHub API again. Failures are never cached.
+const CACHE_TTL_MS = 5 * 60 * 1000
+const CACHE_MAX = 50
+const cache = new Map<string, { expires: number; promise: Promise<RepoProfile> }>()
+
+function analyzeCached(owner: string, repo: string): Promise<RepoProfile> {
+  const key = `${owner}/${repo}`.toLowerCase()
+  const now = Date.now()
+  const hit = cache.get(key)
+  if (hit && hit.expires > now) return hit.promise
+
+  for (const [k, entry] of cache) {
+    if (entry.expires <= now) cache.delete(k)
+  }
+  while (cache.size >= CACHE_MAX) {
+    const oldest = cache.keys().next().value
+    if (oldest === undefined) break
+    cache.delete(oldest)
+  }
+
+  const promise = analyzeRepo(owner, repo)
+  cache.set(key, { expires: now + CACHE_TTL_MS, promise })
+  promise.catch(() => {
+    if (cache.get(key)?.promise === promise) cache.delete(key)
+  })
+  return promise
+}
+
+const LOAD_FAILED = "Could not load this repository from GitHub. Please try again."
+
+async function analyzeRepo(owner: string, repo: string): Promise<RepoProfile> {
+  const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`
+
+  // 1 request: repo info
+  const repoResponse = await github(base)
+  if (repoResponse.status === 404) throw new AnalyzeError(NOT_FOUND, 404)
+  if (!repoResponse.ok) throw new AnalyzeError(LOAD_FAILED, 502)
+
+  const repoData = (await repoResponse.json()) as GitHubRepo
+  if (repoData.private) throw new AnalyzeError(PRIVATE, 403)
+  if (!repoData.name) throw new AnalyzeError(NOT_FOUND, 404)
+
+  // 3 requests in parallel: languages, README, root listing
+  const [languagesResponse, readmeResponse, contentsResponse] = await Promise.all([
+    github(`${base}/languages`),
+    github(`${base}/readme`, "application/vnd.github.raw"),
+    github(`${base}/contents`),
+  ])
+
+  const mainLanguage = repoData.language ?? null
+  let languages: string[] = mainLanguage ? [mainLanguage] : []
+  if (languagesResponse.ok) {
+    languages = languageNames(await languagesResponse.json(), mainLanguage)
+  } else if (languagesResponse.status !== 404) {
+    throw new AnalyzeError(LOAD_FAILED, 502)
+  }
+
+  let readmeSummary = "No README found."
+  if (readmeResponse.ok) {
+    const trimmed = (await readmeResponse.text()).trim()
+    if (trimmed) {
+      readmeSummary =
+        trimmed.length > README_LIMIT
+          ? `${trimmed.slice(0, README_LIMIT).trimEnd()}…`
+          : trimmed
+    }
+  } else if (readmeResponse.status !== 404) {
+    throw new AnalyzeError(LOAD_FAILED, 502)
+  }
+
+  let structure: string[] = []
+  if (contentsResponse.ok) {
+    structure = folderEntries(await contentsResponse.json())
+  } else if (contentsResponse.status !== 404) {
+    throw new AnalyzeError(LOAD_FAILED, 502)
+  }
+
+  // Optional 5th request: only when the root listing shows a package.json
+  let dependencies: string[] = []
+  if (structure.includes("package.json")) {
+    const packageResponse = await github(
+      `${base}/contents/package.json`,
+      "application/vnd.github.raw"
+    )
+    if (packageResponse.ok) {
+      dependencies = dependencyNames(await packageResponse.text())
+    } else if (packageResponse.status !== 404) {
+      throw new AnalyzeError(LOAD_FAILED, 502)
+    }
+  }
+
+  return {
+    name: repoData.name,
+    url: repoData.html_url ?? `https://github.com/${owner}/${repo}`,
+    description: repoData.description?.trim() || "No description provided.",
+    languages,
+    dependencies,
+    readmeSummary,
+    stars: repoData.stargazers_count ?? 0,
+    mainLanguage,
+    structure,
   }
 }
